@@ -53,7 +53,7 @@ function vCls(){
  h+=`<div class="warn" style="background:var(--bg);color:var(--mu)">BYE = 1 ponto, mas não conta como jogo, média, saldo ou estatística individual. Desempate: confronto direto → média de pontos por jogo → saldo.</div></div>
  <div class="card"><h2>Classificação geral</h2><div class="tw"><table><tr><th>#</th><th class="l">Time</th><th>Pts</th><th>V</th><th>D</th><th>BYE</th><th>J</th><th title="Confronto direto entre os empatados em pontos">C. direto</th><th>Média</th><th>Saldo</th></tr>`;
  st.forEach((x,i)=>h+=`<tr class="${i<1?'top':''}"><td>${i+1}</td><td class="l"><b>${esc(x.t.name)}</b></td><td class="pts">${x.pts}</td><td>${x.w}</td><td>${x.l}</td><td>${x.b}</td><td>${x.g}</td><td>${x.h?x.h[0]+'V–'+x.h[1]+'D':'—'}</td><td>${f1(x.avg)}</td><td>${x.diff>0?'+':''}${x.diff}</td></tr>`);
- return h+`</table></div></div><div class="card"><h2>Dados</h2><div class="row"><button class="g" onclick="bkp(1)">Exportar JSON</button><button class="g" onclick="bkp(0)">Importar JSON</button><button class="g" onclick="sample()">Carregar exemplo</button><button class="d" id="rs" onclick="reset()">Resetar torneio</button></div></div>`}
+ return h+`</table></div></div><div class="card"><h2>Dados</h2><div class="row"><button class="g" onclick="bkp(1)">Exportar JSON</button><button class="g" onclick="bkp(0)">Importar JSON</button><button class="d" id="rs" onclick="reset()">Resetar torneio</button></div></div>`}
 
 function vRod(){
  let h=`<div class="card"><h2>Rodadas e pareamentos</h2><div class="row"><button onclick="gen()">Gerar próxima rodada</button><button class="g" onclick="undoRound()">Desfazer última rodada</button></div><p class="mut">O sistema junta times com pontuação parecida, evita repetir adversários e dá o BYE a quem ainda tem menos folgas.</p></div>`;
@@ -109,11 +109,4 @@ function impT(){imp($('#bk').value)}
 $('#fl').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>imp(r.result);r.readAsText(f);e.target.value=''};
 function reset(){const b=$('#rs');if(b.dataset.c){S=def();save();render();return toast('Torneio resetado.')}b.dataset.c=1;b.textContent='Clique de novo para confirmar';setTimeout(()=>{b.dataset.c='';b.textContent='Resetar torneio'},3500)}
 
-function sample(){
- const N=['Cestinhas','Tornado','Quadra Livre','Trio Elétrico','Rebote Fatal','Bola Alta','Sem Pressão'],J=['Lucas','Marina','Davi','Bia','Caio','Léo','Nina','Theo','Gabi','Rafa','Duda','Iago','Lia','Enzo','Maya','Pedro','Sofia','Hugo','Alice','João','Bruna'];
- S=def();S.teams.forEach((t,i)=>{t.name=N[i];t.pl=[0,1,2].map(k=>J[i*3+k]);t.res=''});
- const rnd=n=>Math.floor(Math.random()*n);
- const fill=m=>{const w=rnd(2),lo=8+rnd(11);m.sa=w?21:lo;m.sb=w?lo:21;m.st={};[[m.a,m.sa],[m.b,m.sb]].forEach(([t,sc])=>{let l=sc;[0,1,2].forEach(i=>{const p=i==2?l:rnd(l+1);l-=p;m.st[t+'-'+i]=[p,rnd(6),rnd(9)]})});m.done=true};
- for(let r=0;r<2;r++){gen();S.matches.filter(m=>!m.done).forEach(fill)}
- tab='cls';save();render();toast('Exemplo carregado com 2 rodadas simuladas.')}
 render();
