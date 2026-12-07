@@ -1,7 +1,8 @@
 const $=s=>document.querySelector(s),KEY='b3x3-suico';
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const def=()=>({cfg:{games:5},teams:Array.from({length:7},(_,i)=>({id:'t'+i,name:'Time '+(i+1),pl:['Jogador 1','Jogador 2','Jogador 3'].map(x=>x+' (T'+(i+1)+')'),res:''})),matches:[],byes:[],round:0,nid:1});
-let S=(()=>{try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&x.teams&&x.teams.length==7)return x}catch(e){}return def()})();
+const mk=i=>({id:'t'+i,name:'Time '+(i+1),pl:[1,2,3].map(k=>'Jogador '+k+' (T'+(i+1)+')'),res:''});
+const def=(n=7)=>({cfg:{games:5},teams:Array.from({length:n},(_,i)=>mk(i)),matches:[],byes:[],round:0,nid:1});
+let S=(()=>{try{const x=JSON.parse(localStorage.getItem(KEY));if(x&&x.teams&&x.teams.length>=2)return x}catch(e){}return def()})();
 let tab='cls',sel=null,sk='p';
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 const tm=id=>S.teams.find(t=>t.id==id);
@@ -34,6 +35,11 @@ function gen(){
  res.p.forEach(([x,y])=>S.matches.push({id:S.nid++,round:S.round,a:x.t.id,b:y.t.id,done:false,sa:0,sb:0,st:{}}));
  if(bye)S.byes.push({round:S.round,team:bye.t.id});
  save();render();toast('Rodada '+S.round+' gerada.')}
+function setN(n){
+ if(S.round){render();return toast('O número de times só pode mudar antes de gerar a primeira rodada (ou depois de Resetar torneio).',1)}
+ while(S.teams.length<n)S.teams.push(mk(S.teams.length));
+ while(S.teams.length>n)S.teams.pop();
+ S.cfg.games=Math.min(S.cfg.games,n-1);save();render()}
 function undoRound(){
  if(!S.round||S.matches.some(m=>m.round==S.round&&m.done))return toast('Só é possível desfazer uma rodada sem resultados lançados.',1);
  S.matches=S.matches.filter(m=>m.round!=S.round);S.byes=S.byes.filter(b=>b.round!=S.round);S.round--;save();render()}
@@ -45,11 +51,11 @@ function stats(){
 const f1=x=>x.toFixed(1).replace('.',',');
 
 function vCls(){
- const st=calc(),G=S.cfg.games,n=7,tot=Math.floor(n*G/2),done=S.matches.filter(m=>m.done).length,pend=S.matches.length-done;
+ const st=calc(),G=S.cfg.games,n=S.teams.length,tot=Math.floor(n*G/2),done=S.matches.filter(m=>m.done).length,pend=S.matches.length-done;
  const odd=(n*G)%2,pr=Math.min(100,Math.round(done/tot*100));
- let h=`<div class="card"><h2>Configuração</h2><div class="row"><label for="cg">Partidas por time:</label><select id="cg" style="width:auto" onchange="S.cfg.games=+this.value;save();render()">${[2,3,4,5,6].map(v=>`<option ${v==G?'selected':''}>${v}</option>`).join('')}</select></div>
+ let h=`<div class="card"><h2>Configuração</h2><div class="row"><label for="cn">Número de times:</label><select id="cn" style="width:auto" onchange="setN(+this.value)">${[4,5,6,7,8,9,10].map(v=>`<option ${v==n?'selected':''}>${v}</option>`).join('')}</select><label for="cg">Partidas por time:</label><select id="cg" style="width:auto" onchange="S.cfg.games=+this.value;save();render()">${Array.from({length:n-2},(_,i)=>i+2).map(v=>`<option ${v==G?'selected':''}>${v}</option>`).join('')}</select></div>
  <div class="mut" style="margin-top:6px">Meta: ${tot} jogos no total · ${done} disputados · ${pend} pendentes · ${S.round} rodada(s) · ${S.byes.length} BYE(s)</div><div class="bar"><i style="width:${pr}%"></i></div>`;
- if(odd)h+=`<div class="warn">Com 7 times e ${G} jogos cada, são ${n*G} participações — número ímpar, então 1 time ficará sem fechar a meta. Escolha um número par de partidas (4 ou 6) ou programe 1 jogo extra/amistoso para fechar sem sobra.</div>`;
+ if(odd)h+=`<div class="warn">Com ${n} times e ${G} jogos cada, são ${n*G} participações — número ímpar, então 1 time ficará sem fechar a meta. Escolha outro número de partidas por time ou programe 1 jogo extra/amistoso para fechar sem sobra.</div>`;
  h+=`<div class="warn" style="background:var(--bg);color:var(--mu)">BYE = 1 ponto, mas não conta como jogo, média, saldo ou estatística individual. Desempate: confronto direto → média de pontos por jogo → saldo.</div></div>
  <div class="card"><h2>Classificação geral</h2><div class="tw"><table><tr><th>#</th><th class="l">Time</th><th>Pts</th><th>V</th><th>D</th><th>BYE</th><th>J</th><th title="Confronto direto entre os empatados em pontos">C. direto</th><th>Média</th><th>Saldo</th></tr>`;
  st.forEach((x,i)=>h+=`<tr class="${i<1?'top':''}"><td>${i+1}</td><td class="l"><b>${esc(x.t.name)}</b></td><td class="pts">${x.pts}</td><td>${x.w}</td><td>${x.l}</td><td>${x.b}</td><td>${x.g}</td><td>${x.h?x.h[0]+'V–'+x.h[1]+'D':'—'}</td><td>${f1(x.avg)}</td><td>${x.diff>0?'+':''}${x.diff}</td></tr>`);
@@ -104,9 +110,9 @@ $('#nv').addEventListener('click',e=>{const a=e.target.closest('a');if(a){e.prev
 function bkp(ex){$('#bk').value=ex?JSON.stringify(S,null,1):'';$('#ov').style.display='flex'}
 function cp(){const t=$('#bk');t.select();try{document.execCommand('copy');toast('JSON copiado.')}catch(e){toast('Selecione o texto e copie manualmente.',1)}}
 function dl(){try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([$('#bk').value],{type:'application/json'}));a.download='basquete3x3.json';a.click()}catch(e){}toast('Se o download não iniciar, use “Copiar”.')}
-function imp(txt){try{const x=JSON.parse(txt);if(!x.teams||x.teams.length!=7||!x.matches||!x.cfg)throw 0;S=x;save();$('#ov').style.display='none';render();toast('Torneio importado.')}catch(e){toast('JSON inválido para este torneio.',1)}}
+function imp(txt){try{const x=JSON.parse(txt);if(!x.teams||x.teams.length<2||!x.matches||!x.cfg)throw 0;S=x;save();$('#ov').style.display='none';render();toast('Torneio importado.')}catch(e){toast('JSON inválido para este torneio.',1)}}
 function impT(){imp($('#bk').value)}
 $('#fl').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>imp(r.result);r.readAsText(f);e.target.value=''};
-function reset(){const b=$('#rs');if(b.dataset.c){S=def();save();render();return toast('Torneio resetado.')}b.dataset.c=1;b.textContent='Clique de novo para confirmar';setTimeout(()=>{b.dataset.c='';b.textContent='Resetar torneio'},3500)}
+function reset(){const b=$('#rs');if(b.dataset.c){S=def(S.teams.length);save();render();return toast('Torneio resetado.')}b.dataset.c=1;b.textContent='Clique de novo para confirmar';setTimeout(()=>{b.dataset.c='';b.textContent='Resetar torneio'},3500)}
 
 render();
